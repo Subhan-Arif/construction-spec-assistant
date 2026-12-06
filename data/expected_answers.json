@@ -1,0 +1,79 @@
+[
+  {
+    "id": "latest_approved",
+    "project_key": "office-renovation",
+    "mode": "ask",
+    "question": "How many finish coats of wall paint are required?",
+    "expected_status": "answered",
+    "expected_answer": "3 finish coats of matte acrylic paint.",
+    "expected_sources": [
+      {
+        "document_code": "FIN-001",
+        "revision": 2,
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "compare_approved",
+    "project_key": "office-renovation",
+    "mode": "compare",
+    "document_code": "FIN-001",
+    "from_revision": 1,
+    "to_revision": 2,
+    "question": "What changed in the wall paint specification?",
+    "expected_status": "answered",
+    "expected_answer": "The wall paint requirement increased from 2 to 3 finish coats.",
+    "expected_sources": [
+      {
+        "document_code": "FIN-001",
+        "revision": 1,
+        "page": 2
+      },
+      {
+        "document_code": "FIN-001",
+        "revision": 2,
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "missing_evidence",
+    "project_key": "office-renovation",
+    "mode": "ask",
+    "question": "Which paint brand is approved?",
+    "expected_status": "insufficient_evidence",
+    "expected_answer": "I couldn't find an approved paint brand in the available specifications.",
+    "expected_sources": []
+  },
+  {
+    "id": "project_scope",
+    "project_key": "training-center",
+    "mode": "ask",
+    "question": "How many finish coats of wall paint are required?",
+    "expected_status": "answered",
+    "expected_answer": "1 finish coat of matte acrylic paint.",
+    "expected_sources": [
+      {
+        "document_code": "FIN-001",
+        "revision": 1,
+        "page": 2
+      }
+    ]
+  },
+  {
+    "id": "paraphrased_question",
+    "project_key": "office-renovation",
+    "mode": "ask",
+    "question": "How many layers of colored finish go on the plasterboard walls?",
+    "expected_status": "answered",
+    "expected_answer": "3 finish coats of matte acrylic paint.",
+    "expected_sources": [
+      {
+        "document_code": "FIN-001",
+        "revision": 2,
+        "page": 2
+      }
+    ]
+  }
+]

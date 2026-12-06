@@ -1,0 +1,5 @@
+project_key,project_name,document_code,document_title,revision,status,issue_date,file
+office-renovation,Office Renovation,FIN-001,Interior Finishes,1,approved,2026-09-01,specifications/office-renovation_fin-001_rev01.pdf
+office-renovation,Office Renovation,FIN-001,Interior Finishes,2,approved,2026-09-15,specifications/office-renovation_fin-001_rev02.pdf
+office-renovation,Office Renovation,FIN-001,Interior Finishes,3,draft,2026-09-22,specifications/office-renovation_fin-001_rev03.pdf
+training-center,Training Center,FIN-001,Interior Finishes,1,approved,2026-09-07,specifications/training-center_fin-001_rev01.pdf
