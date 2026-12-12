@@ -9,10 +9,27 @@ from psycopg.rows import dict_row
 from pypdf.errors import PdfReadError
 
 from pdf_reader import extract_pages
+from semantic_search import MODEL_NAME, rank_pages
 
 app = FastAPI(title="Construction Specification Assistant")
 PROJECT_ROOT = Path(__file__).resolve().parent
 SPECIFICATIONS_DIR = (PROJECT_ROOT / "data" / "specifications").resolve()
+LATEST_APPROVED_PAGES_SQL = """
+    WITH latest_approved AS (
+        SELECT r.document_id, r.revision_no, r.file_path
+        FROM documents AS d
+        JOIN document_revisions AS r ON r.document_id = d.document_id
+        WHERE d.project_key = %s
+          AND d.document_code = %s
+          AND r.status = 'approved'
+        ORDER BY r.revision_no DESC
+        LIMIT 1
+    )
+    SELECT p.revision_no, p.page_number, a.file_path, p.page_text
+    FROM document_pages AS p
+    JOIN latest_approved AS a
+        ON p.document_id = a.document_id AND p.revision_no = a.revision_no
+"""
 
 
 def connect_database():
@@ -80,6 +97,58 @@ def list_documents(project_key: str):
             (project_key,),
         ).fetchall()
     return {"project_key": project_key, "revisions": revisions}
+
+
+@app.get("/projects/{project_key}/documents/{document_code}/search")
+def search_pages(project_key: str, document_code: str, keyword: str):
+    """Find pages containing a keyword in the latest approved revision."""
+    keyword = keyword.strip()
+    if not keyword:
+        raise HTTPException(status_code=422, detail="Enter a search keyword.")
+
+    # Keep the keyword literal when it contains SQL pattern characters.
+    escaped_keyword = keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    pattern = f"%{escaped_keyword}%"
+
+    with connect_database() as connection:
+        matches = connection.execute(
+            LATEST_APPROVED_PAGES_SQL
+            + "WHERE p.page_text ILIKE %s ESCAPE '!' ORDER BY p.page_number",
+            (project_key, document_code, pattern),
+        ).fetchall()
+
+    return {
+        "project_key": project_key,
+        "document_code": document_code,
+        "keyword": keyword,
+        "match_count": len(matches),
+        "matches": matches,
+    }
+
+
+@app.get("/projects/{project_key}/documents/{document_code}/semantic-search")
+def semantic_search(project_key: str, document_code: str, question: str):
+    """Rank the latest approved revision's pages by similarity to a question."""
+    question = question.strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="Enter a question.")
+
+    with connect_database() as connection:
+        pages = connection.execute(
+            LATEST_APPROVED_PAGES_SQL
+            + "WHERE btrim(p.page_text) <> '' ORDER BY p.page_number",
+            (project_key, document_code),
+        ).fetchall()
+
+    results = rank_pages(question, pages)
+    return {
+        "project_key": project_key,
+        "document_code": document_code,
+        "question": question,
+        "model": MODEL_NAME,
+        "result_count": len(results),
+        "results": results,
+    }
 
 
 @app.post("/projects/{project_key}/documents/{document_code}/revisions/{revision_no}/index")
