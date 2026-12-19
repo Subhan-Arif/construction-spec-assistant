@@ -1,7 +1,12 @@
+from pydantic import BaseModel
+
+from grounded_answer import generate_grounded_answer
+
 from os import getenv
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryDirectory
+
 
 import psycopg
 from fastapi import FastAPI, HTTPException, UploadFile
@@ -12,6 +17,10 @@ from pdf_reader import extract_pages
 from semantic_search import MODEL_NAME, rank_pages
 
 app = FastAPI(title="Construction Specification Assistant")
+
+class AnswerRequest(BaseModel):
+    question: str
+
 PROJECT_ROOT = Path(__file__).resolve().parent
 SPECIFICATIONS_DIR = (PROJECT_ROOT / "data" / "specifications").resolve()
 LATEST_APPROVED_PAGES_SQL = """
@@ -150,6 +159,73 @@ def semantic_search(project_key: str, document_code: str, question: str):
         "results": results,
     }
 
+@app.post("/projects/{project_key}/documents/{document_code}/answer")
+def answer_question(
+    project_key: str,
+    document_code: str,
+    request: AnswerRequest
+):
+    """
+    Answer a question using retrieved pages from the latest approved revision.
+    """
+
+    question = request.question.strip()
+
+    if not question:
+        raise HTTPException(
+            status_code=422,
+            detail="Enter a question."
+        )
+
+    # Step 1: Retrieve pages from the latest approved revision.
+    with connect_database() as connection:
+        pages = connection.execute(
+            LATEST_APPROVED_PAGES_SQL
+            + "WHERE btrim(p.page_text) <> '' ORDER BY p.page_number",
+            (project_key, document_code),
+        ).fetchall()
+
+    if not pages:
+        raise HTTPException(
+            status_code=404,
+            detail="No pages found in the latest approved revision."
+        )
+
+    # Step 2: Rank pages using semantic search.
+    results = rank_pages(question, pages)
+
+    if not results:
+        return {
+            "project_key": project_key,
+            "document_code": document_code,
+            "question": question,
+            "answer": "I could not find relevant information in the approved document.",
+            "sources": []
+        }
+
+    # Step 3: Generate an answer using Gemini.
+    answer = generate_grounded_answer(question, results)
+
+    # Step 4: Return the answer and its source metadata.
+    sources = [
+        {
+            "revision_no": page["revision_no"],
+            "page_number": page["page_number"],
+            "file_path": page["file_path"],
+            "similarity_score": page["similarity_score"]
+        }
+        for page in results
+    ]
+
+    return {
+        "project_key": project_key,
+        "document_code": document_code,
+        "question": question,
+        "answer": answer,
+        "retrieval_model": MODEL_NAME,
+        "generation_model": "gemini-2.5-flash",
+        "sources": sources
+    }
 
 @app.post("/projects/{project_key}/documents/{document_code}/revisions/{revision_no}/index")
 def index_revision(project_key: str, document_code: str, revision_no: int):

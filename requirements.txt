@@ -5,3 +5,5 @@ python-multipart==0.0.32
 psycopg[binary]==3.3.9
 fastembed==0.9.1
 numpy>=1.26,<3
+google-genai==3.12.0
+python-dotenv==1.2.4
