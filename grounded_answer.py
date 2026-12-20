@@ -58,7 +58,7 @@ def generate_grounded_answer(question: str, pages: list[dict]) -> str:
 
         answer = response.text
 
-        if not answer:
+        if not answer or not answer.strip():
             raise RuntimeError("Gemini returned an empty response.")
 
         return answer.strip()
