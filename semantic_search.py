@@ -19,6 +19,14 @@ def rank_pages(question: str, pages: list[dict]) -> list[dict]:
     if not pages:
         return []
 
+    pages = [
+        page for page in pages
+        if page.get("page_text", "").strip()
+    ]
+
+    if not pages:
+        return []
+
     model = load_model()
     question_vector = next(model.query_embed(question))
     question_norm = np.linalg.norm(question_vector)
@@ -26,8 +34,13 @@ def rank_pages(question: str, pages: list[dict]) -> list[dict]:
 
     results = []
     for page, page_vector in zip(pages, page_vectors, strict=True):
+        page_norm = np.linalg.norm(page_vector)
+
+        if question_norm == 0 or page_norm == 0:
+            continue
+
         score = np.dot(question_vector, page_vector) / (
-            question_norm * np.linalg.norm(page_vector)
+            question_norm * page_norm
         )
         results.append({**page, "similarity_score": float(score)})
 

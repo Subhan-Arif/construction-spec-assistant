@@ -1,25 +1,30 @@
-from pydantic import BaseModel
-
-from grounded_answer import generate_grounded_answer
-
-from os import getenv
+# Standard library
 from pathlib import Path
-from shutil import copyfileobj
 from tempfile import TemporaryDirectory
 
-
+# Third-party
 import psycopg
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, UploadFile, Query
 from psycopg.rows import dict_row
+from pydantic import BaseModel, Field
 from pypdf.errors import PdfReadError
 
+# Local application
+from config import PGHOST, PGDATABASE, PGUSER, PGPASSWORD
+from grounded_answer import generate_grounded_answer
+from logging_config import configure_logging, get_logger
 from pdf_reader import extract_pages
 from semantic_search import MODEL_NAME, rank_pages
 
+#configuration constant sections
+MAX_PDF_SIZE = 10 * 1024 * 1024
+
 app = FastAPI(title="Construction Specification Assistant")
+configure_logging()
+logger = get_logger(__name__)
 
 class AnswerRequest(BaseModel):
-    question: str
+    question: str =Field(min_length=1,max_length=2000)
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 SPECIFICATIONS_DIR = (PROJECT_ROOT / "data" / "specifications").resolve()
@@ -42,17 +47,27 @@ LATEST_APPROVED_PAGES_SQL = """
 
 
 def connect_database():
+    logger.debug("Attempting PostgreSQL connection.")
+
     try:
-        return psycopg.connect(
-            host=getenv("PGHOST", "127.0.0.1"),
-            dbname=getenv("PGDATABASE", "construction_specs"),
-            user=getenv("PGUSER", "postgres"),
+        connection = psycopg.connect(
+            host=PGHOST,
+            dbname=PGDATABASE,
+            user=PGUSER,
+            password=PGPASSWORD,
             connect_timeout=5,
             row_factory=dict_row,
         )
+
+        logger.debug("PostgreSQL connection established.")
+        return connection
+
     except psycopg.OperationalError as error:
+        logger.exception("PostgreSQL connection failed.")
+
         raise HTTPException(
-            status_code=503, detail="Check the PostgreSQL server and credentials."
+            status_code=503,
+            detail="Check the PostgreSQL server and credentials."
         ) from error
 
 
@@ -71,29 +86,59 @@ def read_pdf_pages(pdf_path: Path) -> list[tuple[int, str]]:
     return pages
 
 
+
 @app.post("/documents/preview")
 def preview_document(file: UploadFile):
     """Extract page text from an uploaded specification PDF."""
-    with TemporaryDirectory() as directory:
-        pdf_path = Path(directory) / "document.pdf"
-        with pdf_path.open("wb") as destination:
-            copyfileobj(file.file, destination)
 
-        pages = read_pdf_pages(pdf_path)
+    try:
+        if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
+            raise HTTPException(
+                status_code=422,
+                detail="Upload a file with a .pdf extension."
+            )
 
-    return {
-        "filename": file.filename,
-        "page_count": len(pages),
-        "pages": [
-            {"page_number": page_number, "text": text}
-            for page_number, text in pages
-        ],
-    }
+        file_size = 0
 
+        with TemporaryDirectory() as directory:
+            pdf_path = Path(directory) / "document.pdf"
+
+            with pdf_path.open("wb") as destination:
+                while chunk := file.file.read(1024 * 1024):
+                    file_size += len(chunk)
+
+                    if file_size > MAX_PDF_SIZE:
+                        raise HTTPException(
+                            status_code=413,
+                            detail="PDF file exceeds the 10 MB upload limit."
+                        )
+
+                    destination.write(chunk)
+
+            pages = read_pdf_pages(pdf_path)
+
+        return {
+            "filename": file.filename,
+            "page_count": len(pages),
+            "pages": [
+                {"page_number": page_number, "text": text}
+                for page_number, text in pages
+            ],
+        }
+
+    finally:
+        file.file.close()
 
 @app.get("/projects/{project_key}/documents")
 def list_documents(project_key: str):
     """List the registered document revisions for a project."""
+    
+    logger.info(
+        "Retrieving document revisions for project: %s",
+        project_key
+        )
+    
+    
     with connect_database() as connection:
         revisions = connection.execute(
             """
@@ -105,15 +150,28 @@ def list_documents(project_key: str):
             """,
             (project_key,),
         ).fetchall()
+        
+        logger.info(
+            "Retrieved %s document revisions for project: %s",
+            len(revisions),
+            project_key
+            )
+        
     return {"project_key": project_key, "revisions": revisions}
 
 
 @app.get("/projects/{project_key}/documents/{document_code}/search")
-def search_pages(project_key: str, document_code: str, keyword: str):
+def search_pages(project_key: str, document_code: str, keyword: str = Query(min_length=1, max_length=200)):
     """Find pages containing a keyword in the latest approved revision."""
     keyword = keyword.strip()
     if not keyword:
         raise HTTPException(status_code=422, detail="Enter a search keyword.")
+    
+    logger.info(
+        "Keyword search started: project=%s, document=%s",
+        project_key,
+        document_code
+        )
 
     # Keep the keyword literal when it contains SQL pattern characters.
     escaped_keyword = keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_")
@@ -125,6 +183,12 @@ def search_pages(project_key: str, document_code: str, keyword: str):
             + "WHERE p.page_text ILIKE %s ESCAPE '!' ORDER BY p.page_number",
             (project_key, document_code, pattern),
         ).fetchall()
+    
+    logger.info(
+        "Keyword search completed: %s matches found for document %s",
+        len(matches),
+        document_code
+        )
 
     return {
         "project_key": project_key,
@@ -136,11 +200,17 @@ def search_pages(project_key: str, document_code: str, keyword: str):
 
 
 @app.get("/projects/{project_key}/documents/{document_code}/semantic-search")
-def semantic_search(project_key: str, document_code: str, question: str):
+def semantic_search(project_key: str, document_code: str, question: str =Query(min_length=1,max_length=2000)):
     """Rank the latest approved revision's pages by similarity to a question."""
     question = question.strip()
     if not question:
         raise HTTPException(status_code=422, detail="Enter a question.")
+    
+    logger.info(
+        "Semantic search started: project=%s, document=%s",
+        project_key,
+        document_code
+        )
 
     with connect_database() as connection:
         pages = connection.execute(
@@ -150,6 +220,13 @@ def semantic_search(project_key: str, document_code: str, question: str):
         ).fetchall()
 
     results = rank_pages(question, pages)
+    
+    logger.info(
+        "Semantic search completed: %s results returned for document %s",
+        len(results),
+        document_code
+        )
+    
     return {
         "project_key": project_key,
         "document_code": document_code,
@@ -178,6 +255,12 @@ def answer_question(
         )
 
     # Step 1: Retrieve pages from the latest approved revision.
+    logger.info(
+    "Answer request started: project=%s, document=%s",
+    project_key,
+    document_code
+    )
+    
     with connect_database() as connection:
         pages = connection.execute(
             LATEST_APPROVED_PAGES_SQL
@@ -195,6 +278,11 @@ def answer_question(
     results = rank_pages(question, pages)
 
     if not results:
+        logger.info(
+            "Answer request completed with no relevant results: project=%s, document=%s",
+            project_key,
+            document_code
+        )
         return {
             "project_key": project_key,
             "document_code": document_code,
@@ -204,7 +292,23 @@ def answer_question(
         }
 
     # Step 3: Generate an answer using Gemini.
-    answer = generate_grounded_answer(question, results)
+    
+    try:
+        answer = generate_grounded_answer(question, results)
+        
+    except RuntimeError as error:
+        logger.error("Answer generation unavailable: %s", error)
+        
+        raise HTTPException(
+            status_code=503,
+            detail="Answer generation service is temporarily unavailable."
+        ) from error
+    
+    logger.info(
+    "Answer generation completed: project=%s, document=%s",
+    project_key,
+    document_code
+    )
 
     # Step 4: Return the answer and its source metadata.
     sources = [
@@ -230,39 +334,75 @@ def answer_question(
 @app.post("/projects/{project_key}/documents/{document_code}/revisions/{revision_no}/index")
 def index_revision(project_key: str, document_code: str, revision_no: int):
     """Read the registered PDF and save its page text to PostgreSQL."""
-    with connect_database() as connection:
-        # Serialize indexing requests for the same revision.
-        revision = connection.execute(
-            """
-            SELECT r.document_id, r.file_path
-            FROM documents AS d
-            JOIN document_revisions AS r ON r.document_id = d.document_id
-            WHERE d.project_key = %s AND d.document_code = %s AND r.revision_no = %s
-            FOR UPDATE OF r
-            """,
-            (project_key, document_code, revision_no),
-        ).fetchone()
-        if revision is None:
-            raise HTTPException(status_code=404, detail="Document revision not found.")
-
-        pdf_path = (PROJECT_ROOT / revision["file_path"]).resolve()
-        if not pdf_path.is_relative_to(SPECIFICATIONS_DIR) or not pdf_path.is_file():
-            raise HTTPException(status_code=404, detail="Registered PDF not found.")
-
-        pages = read_pdf_pages(pdf_path)
-        document_id = revision["document_id"]
-        connection.execute(
-            "DELETE FROM document_pages WHERE document_id = %s AND revision_no = %s",
-            (document_id, revision_no),
+    
+    logger.info(
+        "Revision indexing started: project=%s, document=%s, revision=%s",
+        project_key,
+        document_code,
+        revision_no
         )
-        with connection.cursor() as cursor:
-            cursor.executemany(
+    try:
+        with connect_database() as connection:
+            # Serialize indexing requests for the same revision.
+            revision = connection.execute(
                 """
-                INSERT INTO document_pages (document_id, revision_no, page_number, page_text)
-                VALUES (%s, %s, %s, %s)
+                SELECT r.document_id, r.file_path
+                FROM documents AS d
+                JOIN document_revisions AS r ON r.document_id = d.document_id
+                WHERE d.project_key = %s AND d.document_code = %s AND r.revision_no = %s
+                FOR UPDATE OF r
                 """,
-                [(document_id, revision_no, number, text) for number, text in pages],
+                (project_key, document_code, revision_no),
+            ).fetchone()
+            if revision is None:
+                logger.warning(
+                    "Revision not found: project=%s, document=%s, revision=%s",
+                    project_key,
+                    document_code,
+                    revision_no
+                    )
+                raise HTTPException(status_code=404, detail="Document revision not found.")	
+            
+
+            pdf_path = (PROJECT_ROOT / revision["file_path"]).resolve()
+            
+            if not pdf_path.is_relative_to(SPECIFICATIONS_DIR) or not pdf_path.is_file():
+                raise HTTPException(status_code=404, detail="Registered PDF not found.")
+
+            pages = read_pdf_pages(pdf_path)
+            document_id = revision["document_id"]
+            
+            connection.execute(
+                "DELETE FROM document_pages WHERE document_id = %s AND revision_no = %s",
+                (document_id, revision_no),
             )
+            with connection.cursor() as cursor:
+                cursor.executemany(
+                    """
+                    INSERT INTO document_pages (document_id, revision_no, page_number, page_text)
+                    VALUES (%s, %s, %s, %s)
+                    """,
+                    [(document_id, revision_no, number, text) for number, text in pages],
+                )
+                
+        logger.info(
+            "Revision indexing completed: project=%s, document=%s, revision=%s, pages_saved=%s",
+            project_key,
+            document_code,
+            revision_no,
+            len(pages)
+            )
+    except HTTPException:
+        raise
+    
+    except Exception:
+        logger.exception(
+            "Revision indexing failed: project=%s, document=%s, revision=%s",
+            project_key,
+            document_code,
+            revision_no
+        )
+        raise
 
     return {
         "project_key": project_key,

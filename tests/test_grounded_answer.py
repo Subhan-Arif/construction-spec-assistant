@@ -119,3 +119,4 @@ def test_whitespace_gemini_response_raises_error(monkeypatch):
         generate_grounded_answer("How many coats?", pages)
 
     assert fake_client.closed is True
+

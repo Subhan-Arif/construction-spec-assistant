@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 from io import BytesIO
 import main
-
+from main import app
 
 client = TestClient(
     main.app,
@@ -263,7 +263,13 @@ def test_answer_endpoint_handles_gemini_failure(monkeypatch):
         # Prevent TestClient from re-raising the server exception.
     )
 
-    assert response.status_code == 500
+    assert response.status_code == 503
+    
+    assert response.json()["detail"] == (
+        "Answer generation service is temporarily unavailable."
+        )
+            
+    
     
 def test_preview_endpoint_rejects_invalid_pdf():
     response = client.post(
@@ -308,3 +314,141 @@ def test_preview_endpoint_rejects_pdf_without_extractable_text():
     assert response.json()["detail"] == (
         "The PDF has no extractable text."
     )
+    
+def test_answer_endpoint_rejects_question_over_maximum_length():
+    response = client.post(
+        "/projects/office-renovation/documents/FIN-001/answer",
+        json={
+            "question": "A" * 2001
+        }
+        
+    )
+    
+    assert response.status_code == 422
+
+def test_answer_endpoint_rejects_whitespace_question():
+    response = client.post(
+        "/projects/office-renovation/documents/FIN-001/answer",
+        json={
+            "question": "     "
+        }
+    )
+
+    
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Enter a question."
+
+def test_keyword_search_rejects_long_keyword():
+    response = client.get(
+        "/projects/office-renovation/documents/FIN-001/search",
+        params={"keyword": "A" * 201}
+    )
+
+    assert response.status_code == 422
+    
+def test_semantic_search_rejects_long_question():
+    response = client.get(
+        "/projects/office-renovation/documents/FIN-001/semantic-search",
+        params={"question": "A" * 2001}
+    )
+
+    assert response.status_code == 422
+    
+def test_preview_rejects_non_pdf_file():
+    response = client.post(
+        "/documents/preview",
+        files={
+            "file": ("document.txt", b"Some text", "text/plain")
+        }
+    )
+
+    assert response.status_code == 422
+
+def test_preview_rejects_pdf_over_10mb():
+    large_pdf = b"x" * (10 * 1024 * 1024 + 1)
+
+    response = client.post(
+        "/documents/preview",
+        files={
+            "file": (
+                "large.pdf",
+                large_pdf,
+                "application/pdf"
+            )
+        }
+    )
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == (
+        "PDF file exceeds the 10 MB upload limit."
+    )
+
+
+def test_answer_endpoint_handles_unexpected_retrieval_error(monkeypatch):
+    pages = [
+        {
+            "revision_no": 2,
+            "page_number": 2,
+            "file_path": "data/specifications/office-renovation_fin-001_rev02.pdf",
+            "page_text": "Apply 3 finish coats to gypsum board walls."
+        }
+    ]
+
+    monkeypatch.setattr(
+        main,
+        "connect_database",
+        lambda: FakeConnection(pages)
+    )
+
+    def failed_retrieval(question, pages):
+        raise RuntimeError("Internal retrieval failure.")
+
+    monkeypatch.setattr(
+        main,
+        "rank_pages",
+        failed_retrieval
+    )
+
+    response = client.post(
+        "/projects/office-renovation/documents/FIN-001/answer",
+        json={
+            "question": "How many finish coats are required?"
+        }
+    )
+
+    assert response.status_code == 500
+    
+
+def test_answer_endpoint_handles_unexpected_retrieval_error(monkeypatch):
+    pages = [
+        {
+            "revision_no": 2,
+            "page_number": 2,
+            "file_path": "data/specifications/office-renovation_fin-001_rev02.pdf",
+            "page_text": "Apply 3 finish coats to gypsum board walls."
+        }
+    ]
+
+    monkeypatch.setattr(
+        main,
+        "connect_database",
+        lambda: FakeConnection(pages)
+    )
+
+    def failed_retrieval(question, pages):
+        raise RuntimeError("Internal retrieval failure.")
+
+    monkeypatch.setattr(
+        main,
+        "rank_pages",
+        failed_retrieval
+    )
+
+    response = client.post(
+        "/projects/office-renovation/documents/FIN-001/answer",
+        json={
+            "question": "How many finish coats are required?"
+        }
+    )
+
+    assert response.status_code == 500
