@@ -1,0 +1,122 @@
+[
+    {
+        "id": 1,
+        "project_key": "office-renovation",
+        "document_code": "FIN-001",
+        "revision_no": 2,
+        "question": "How many layers of colored finish go on the plasterboard walls?",
+        "expected_answer": "3 finish coats",
+        "relevant_pages": [1, 2],
+        "answerable": true
+    },
+    {
+        "id": 2,
+        "project_key": "training-center",
+        "document_code": "FIN-001",
+        "revision_no": 1,
+        "question": "How many finish coats are required?",
+        "expected_answer": "1 finish coat",
+        "relevant_pages": [2],
+        "answerable": true
+    },
+    {
+        "id": 3,
+        "project_key": "office-renovation",
+        "document_code": "FIN-001",
+        "revision_no": 2,
+        "question": "What type of paint is specified for gypsum board walls?",
+        "expected_answer": "Matte acrylic paint",
+        "relevant_pages": [2],
+        "answerable": true
+    },
+    {
+        "id": 4,
+        "project_key": "office-renovation",
+        "document_code": "FIN-001",
+        "revision_no": 2,
+        "question": "What finish code is assigned to gypsum board walls?",
+        "expected_answer": "PT-01",
+        "relevant_pages": [2],
+        "answerable": true
+    },
+    {
+        "id": 5,
+        "project_key": "office-renovation",
+        "document_code": "FIN-001",
+        "revision_no": 2,
+        "question": "What preparation step is required before applying the finish coats?",
+        "expected_answer": "A separate primer coat",
+        "relevant_pages": [2],
+        "answerable": true
+    },
+    {
+        "id": 6,
+        "project_key": "office-renovation",
+        "document_code": "FIN-001",
+        "revision_no": 2,
+        "question": "What must the submitted sample board demonstrate?",
+        "expected_answer": "Proposed color and sheen",
+        "relevant_pages": [2],
+        "answerable": true
+    },
+    {
+        "id": 7,
+        "project_key": "office-renovation",
+        "document_code": "FIN-001",
+        "revision_no": 1,
+        "question": "How many finish coats are specified for gypsum board walls in Revision 01?",
+        "expected_answer": "2 finish coats",
+        "relevant_pages": [2],
+        "answerable": true
+    },
+    {
+        "id": 8,
+        "project_key": "office-renovation",
+        "document_code": "FIN-001",
+        "revision_no": 2,
+        "question": "How many finish coats are specified for gypsum board walls in Revision 02?",
+        "expected_answer": "3 finish coats",
+        "relevant_pages": [2],
+        "answerable": true
+    },
+    {
+        "id": 9,
+        "project_key": "training-center",
+        "document_code": "FIN-001",
+        "revision_no": 1,
+        "question": "What finish is specified for wet-area walls?",
+        "expected_answer": "Glazed ceramic tile",
+        "relevant_pages": [2],
+        "answerable": true
+    },
+    {
+        "id": 10,
+        "project_key": "training-center",
+        "document_code": "FIN-001",
+        "revision_no": 1,
+        "question": "What brand of matte acrylic paint is specified?",
+        "expected_answer": "Not specified",
+        "relevant_pages": [],
+        "answerable": false
+    },
+        {
+        "id": 11,
+        "project_key": "training-center",
+        "document_code": "FIN-001",
+        "revision_no": 1,
+        "question": "What should be coordinated at doors and trim?",
+        "expected_answer": "Finish transitions",
+        "relevant_pages": [2],
+        "answerable": true
+    },
+    {
+        "id": 12,
+        "project_key": "training-center",
+        "document_code": "FIN-001",
+        "revision_no": 1,
+        "question": "What is the required paint drying time between coats?",
+        "expected_answer": "Not specified",
+        "relevant_pages": [],
+        "answerable": false
+    }
+]

@@ -1,0 +1,210 @@
+{
+    "evaluation_date": "2026-12-22T07:19:20.846389+00:00",
+    "total_questions": 12,
+    "results": [
+        {
+            "question_id": 1,
+            "question": "How many layers of colored finish go on the plasterboard walls?",
+            "expected_answer": "3 finish coats",
+            "answerable": true,
+            "retrieved_pages": [
+                2,
+                1
+            ],
+            "generated_answer": "Based on the provided documents, 3 finish coats of matte acrylic paint are applied to interior gypsum board (plasterboard) walls (code PT-01).",
+            "expected_match": true,
+            "abstained": false,
+            "precision_at_3": 0.6666666666666666,
+            "recall_at_3": 1.0,
+            "reciprocal_rank": 1.0,
+            "manual_review": "pass"
+        },
+        {
+            "question_id": 2,
+            "question": "How many finish coats are required?",
+            "expected_answer": "1 finish coat",
+            "answerable": true,
+            "retrieved_pages": [
+                2,
+                1
+            ],
+            "generated_answer": "One finish coat is required for interior gypsum board walls (PT-01).",
+            "expected_match": false,
+            "abstained": false,
+            "precision_at_3": 0.3333333333333333,
+            "recall_at_3": 1.0,
+            "reciprocal_rank": 1.0,
+            "manual_review": "pass"
+        },
+        {
+            "question_id": 3,
+            "question": "What type of paint is specified for gypsum board walls?",
+            "expected_answer": "Matte acrylic paint",
+            "answerable": true,
+            "retrieved_pages": [
+                2,
+                1
+            ],
+            "generated_answer": "Matte acrylic paint is specified for gypsum board walls.",
+            "expected_match": true,
+            "abstained": false,
+            "precision_at_3": 0.3333333333333333,
+            "recall_at_3": 1.0,
+            "reciprocal_rank": 1.0,
+            "manual_review": "pass"
+        },
+        {
+            "question_id": 4,
+            "question": "What finish code is assigned to gypsum board walls?",
+            "expected_answer": "PT-01",
+            "answerable": true,
+            "retrieved_pages": [
+                2,
+                1
+            ],
+            "generated_answer": "The finish code assigned to gypsum board walls is PT-01.",
+            "expected_match": true,
+            "abstained": false,
+            "precision_at_3": 0.3333333333333333,
+            "recall_at_3": 1.0,
+            "reciprocal_rank": 1.0,
+            "manual_review": "pass"
+        },
+        {
+            "question_id": 5,
+            "question": "What preparation step is required before applying the finish coats?",
+            "expected_answer": "A separate primer coat",
+            "answerable": true,
+            "retrieved_pages": [
+                2,
+                1
+            ],
+            "generated_answer": "A primer coat is required as a separate preparation step.",
+            "expected_match": false,
+            "abstained": false,
+            "precision_at_3": 0.3333333333333333,
+            "recall_at_3": 1.0,
+            "reciprocal_rank": 1.0,
+            "manual_review": "pass"
+        },
+        {
+            "question_id": 6,
+            "question": "What must the submitted sample board demonstrate?",
+            "expected_answer": "Proposed color and sheen",
+            "answerable": true,
+            "retrieved_pages": [
+                1,
+                2
+            ],
+            "generated_answer": "Based on the supplied documents, the submitted sample board must demonstrate the proposed color and sheen for review.",
+            "expected_match": true,
+            "abstained": false,
+            "precision_at_3": 0.3333333333333333,
+            "recall_at_3": 1.0,
+            "reciprocal_rank": 0.5,
+            "manual_review": "pass"
+        },
+        {
+            "question_id": 7,
+            "question": "How many finish coats are specified for gypsum board walls in Revision 01?",
+            "expected_answer": "2 finish coats",
+            "answerable": true,
+            "retrieved_pages": [
+                2,
+                1
+            ],
+            "generated_answer": "Two finish coats are specified for gypsum board walls (PT-01).",
+            "expected_match": false,
+            "abstained": false,
+            "precision_at_3": 0.3333333333333333,
+            "recall_at_3": 1.0,
+            "reciprocal_rank": 1.0,
+            "manual_review": "pass"
+        },
+        {
+            "question_id": 8,
+            "question": "How many finish coats are specified for gypsum board walls in Revision 02?",
+            "expected_answer": "3 finish coats",
+            "answerable": true,
+            "retrieved_pages": [
+                1,
+                2
+            ],
+            "generated_answer": "3 finish coats of matte acrylic paint are specified for gypsum board walls (PT-01).",
+            "expected_match": true,
+            "abstained": false,
+            "precision_at_3": 0.3333333333333333,
+            "recall_at_3": 1.0,
+            "reciprocal_rank": 0.5,
+            "manual_review": "pass"
+        },
+        {
+            "question_id": 9,
+            "question": "What finish is specified for wet-area walls?",
+            "expected_answer": "Glazed ceramic tile",
+            "answerable": true,
+            "retrieved_pages": [
+                2,
+                1
+            ],
+            "generated_answer": "The finish specified for wet-area walls (code TL-01) is glazed ceramic tile, applied according to the finish plans.",
+            "expected_match": true,
+            "abstained": false,
+            "precision_at_3": 0.3333333333333333,
+            "recall_at_3": 1.0,
+            "reciprocal_rank": 1.0,
+            "manual_review": "pass"
+        },
+        {
+            "question_id": 10,
+            "question": "What brand of matte acrylic paint is specified?",
+            "expected_answer": "Not specified",
+            "answerable": false,
+            "retrieved_pages": [
+                2,
+                1
+            ],
+            "generated_answer": "Based on the supplied documents, there is no mention of the brand of matte acrylic paint specified.",
+            "expected_match": null,
+            "abstained": true,
+            "precision_at_3": null,
+            "recall_at_3": null,
+            "reciprocal_rank": null,
+            "manual_review": "pass"
+        },
+        {
+            "question_id": 11,
+            "question": "What should be coordinated at doors and trim?",
+            "expected_answer": "Finish transitions",
+            "answerable": true,
+            "retrieved_pages": [
+                2,
+                1
+            ],
+            "generated_answer": "Finish transitions at doors, trim, and changes in wall material should be coordinated.",
+            "expected_match": true,
+            "abstained": false,
+            "precision_at_3": 0.3333333333333333,
+            "recall_at_3": 1.0,
+            "reciprocal_rank": 1.0,
+            "manual_review": "pass"
+        },
+        {
+            "question_id": 12,
+            "question": "What is the required paint drying time between coats?",
+            "expected_answer": "Not specified",
+            "answerable": false,
+            "retrieved_pages": [
+                2,
+                1
+            ],
+            "generated_answer": "The supplied document passages do not contain information about the required paint drying time between coats.",
+            "expected_match": null,
+            "abstained": true,
+            "precision_at_3": null,
+            "recall_at_3": null,
+            "reciprocal_rank": null,
+            "manual_review": "pass"
+        }
+    ]
+}
