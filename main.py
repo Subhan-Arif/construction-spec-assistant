@@ -16,6 +16,7 @@ from logging_config import configure_logging, get_logger
 from pdf_reader import extract_pages
 from semantic_search import MODEL_NAME, rank_pages
 
+
 #configuration constant sections
 MAX_PDF_SIZE = 10 * 1024 * 1024
 
@@ -25,6 +26,81 @@ logger = get_logger(__name__)
 
 class AnswerRequest(BaseModel):
     question: str =Field(min_length=1,max_length=2000)
+
+class PreviewPage(BaseModel):
+    page_number: int
+    text: str
+
+
+class DocumentPreviewResponse(BaseModel):
+    filename: str
+    page_count: int
+    pages: list[PreviewPage]
+    
+class DocumentRevision(BaseModel):
+    document_code: str
+    title: str
+    revision_no: int
+    status: str
+    file_path: str
+
+
+class ListDocumentsResponse(BaseModel):
+    project_key: str
+    revisions: list[DocumentRevision]
+    
+class SearchMatch(BaseModel):
+    revision_no: int
+    page_number: int
+    file_path: str
+    page_text: str
+
+
+class SearchPagesResponse(BaseModel):
+    project_key: str
+    document_code: str
+    keyword: str
+    match_count: int
+    matches: list[SearchMatch]
+    
+class SemanticSearchResult(BaseModel):
+    revision_no: int
+    page_number: int
+    file_path: str
+    page_text: str
+    similarity_score: float
+
+
+class SemanticSearchResponse(BaseModel):
+    project_key: str
+    document_code: str
+    question: str
+    model: str
+    result_count: int
+    results: list[SemanticSearchResult]
+    
+class AnswerSource(BaseModel):
+    revision_no: int
+    page_number: int
+    file_path: str
+    similarity_score: float
+
+
+class AnswerResponse(BaseModel):
+    project_key: str
+    document_code: str
+    question: str
+    answer: str
+    retrieval_model: str
+    generation_model: str
+    sources: list[AnswerSource]
+    
+class IndexRevisionResponse(BaseModel):
+    project_key: str
+    document_code: str
+    revision_no: int
+    pages_saved: int
+    
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 SPECIFICATIONS_DIR = (PROJECT_ROOT / "data" / "specifications").resolve()
@@ -87,7 +163,25 @@ def read_pdf_pages(pdf_path: Path) -> list[tuple[int, str]]:
 
 
 
-@app.post("/documents/preview")
+@app.post(
+    "/documents/preview",
+    summary="Preview Document",
+    description=(
+        "Upload a PDF specification document to extract its page text. "
+        "This endpoint previews the extracted content without saving "
+        "or indexing the document in the database. "
+        "Maximum upload size: 10 MB."
+    ),
+    response_model=DocumentPreviewResponse,
+    responses={
+        413: {
+            "description": "PDF file exceeds the 10 MB upload limit."
+        },
+        422: {
+            "description": "Invalid file extension or validation error."
+        }
+    }
+)
 def preview_document(file: UploadFile):
     """Extract page text from an uploaded specification PDF."""
 
@@ -129,7 +223,17 @@ def preview_document(file: UploadFile):
     finally:
         file.file.close()
 
-@app.get("/projects/{project_key}/documents")
+@app.get(
+    "/projects/{project_key}/documents",
+    summary="List Documents",
+    description=(
+        "Retrieve all registered document revisions for a project. "
+        "Returns document codes, titles, revision numbers, statuses, "
+        "and file paths. Revisions are ordered by document code "
+        "and revision number."
+    ),
+    response_model=ListDocumentsResponse,
+)
 def list_documents(project_key: str):
     """List the registered document revisions for a project."""
     
@@ -160,7 +264,16 @@ def list_documents(project_key: str):
     return {"project_key": project_key, "revisions": revisions}
 
 
-@app.get("/projects/{project_key}/documents/{document_code}/search")
+@app.get(
+    "/projects/{project_key}/documents/{document_code}/search",
+    summary="Search Pages",
+    description=(
+        "Find pages containing a keyword in the latest approved "
+        "revision of a document. The search is case-insensitive "
+        "and returns matching page numbers and extracted text."
+    ),
+    response_model=SearchPagesResponse,
+)
 def search_pages(project_key: str, document_code: str, keyword: str = Query(min_length=1, max_length=200)):
     """Find pages containing a keyword in the latest approved revision."""
     keyword = keyword.strip()
@@ -199,7 +312,17 @@ def search_pages(project_key: str, document_code: str, keyword: str = Query(min_
     }
 
 
-@app.get("/projects/{project_key}/documents/{document_code}/semantic-search")
+@app.get(
+    "/projects/{project_key}/documents/{document_code}/semantic-search",
+    summary="Semantic Search",
+    description=(
+        "Rank pages from the latest approved document revision "
+        "by semantic similarity to a question. Uses the configured "
+        "embedding model and cosine similarity to return up to "
+        "three relevant pages, including their similarity scores."
+    ),
+    response_model=SemanticSearchResponse,
+)
 def semantic_search(project_key: str, document_code: str, question: str =Query(min_length=1,max_length=2000)):
     """Rank the latest approved revision's pages by similarity to a question."""
     question = question.strip()
@@ -236,7 +359,25 @@ def semantic_search(project_key: str, document_code: str, question: str =Query(m
         "results": results,
     }
 
-@app.post("/projects/{project_key}/documents/{document_code}/answer")
+@app.post(
+    "/projects/{project_key}/documents/{document_code}/answer",
+    summary="Answer Question",
+    description=(
+        "Answer a question using information retrieved from the "
+        "latest approved document revision. Uses semantic search "
+        "to retrieve relevant pages and Gemini to generate a "
+        "grounded answer. Returns source metadata for traceability."
+    ),
+    response_model=AnswerResponse,
+    responses={
+        404: {
+            "description": "No pages found in the latest approved revision."
+        },
+        503: {
+            "description": "Answer generation service is temporarily unavailable."
+        }
+    }
+)
 def answer_question(
     project_key: str,
     document_code: str,
@@ -288,6 +429,8 @@ def answer_question(
             "document_code": document_code,
             "question": question,
             "answer": "I could not find relevant information in the approved document.",
+            "retrieval_model": MODEL_NAME,
+            "generation_model": "gemini-2.5-flash",
             "sources": []
         }
 
@@ -331,7 +474,24 @@ def answer_question(
         "sources": sources
     }
 
-@app.post("/projects/{project_key}/documents/{document_code}/revisions/{revision_no}/index")
+@app.post(
+    "/projects/{project_key}/documents/{document_code}/revisions/{revision_no}/index",
+    summary="Index Revision",
+    description=(
+        "Read the registered PDF for a specific document revision, "
+        "extract its page text, and save the extracted pages to "
+        "PostgreSQL. Existing indexed pages for that revision "
+        "are replaced."
+    ),
+    response_model=IndexRevisionResponse,
+    responses={
+        404: {
+            "description": (
+                "Document revision or registered PDF not found."
+            )
+        }
+    }
+)
 def index_revision(project_key: str, document_code: str, revision_no: int):
     """Read the registered PDF and save its page text to PostgreSQL."""
     
