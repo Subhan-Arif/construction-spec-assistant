@@ -4,9 +4,9 @@ from tempfile import TemporaryDirectory
 
 # Third-party
 import psycopg
-from fastapi import FastAPI, HTTPException, UploadFile, Query
+from fastapi import FastAPI, HTTPException, UploadFile, Query, Path as APIPath
 from psycopg.rows import dict_row
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from pypdf.errors import PdfReadError
 
 # Local application
@@ -25,7 +25,15 @@ configure_logging()
 logger = get_logger(__name__)
 
 class AnswerRequest(BaseModel):
-    question: str =Field(min_length=1,max_length=2000)
+    question: str = Field(min_length=1, max_length=2000)
+
+    @field_validator("question")
+    @classmethod
+    def validate_question(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Question cannot contain only whitespace.")
+
+        return value.strip()
 
 class PreviewPage(BaseModel):
     page_number: int
@@ -42,7 +50,7 @@ class DocumentRevision(BaseModel):
     title: str
     revision_no: int
     status: str
-    file_path: str
+    
 
 
 class ListDocumentsResponse(BaseModel):
@@ -52,7 +60,6 @@ class ListDocumentsResponse(BaseModel):
 class SearchMatch(BaseModel):
     revision_no: int
     page_number: int
-    file_path: str
     page_text: str
 
 
@@ -66,7 +73,6 @@ class SearchPagesResponse(BaseModel):
 class SemanticSearchResult(BaseModel):
     revision_no: int
     page_number: int
-    file_path: str
     page_text: str
     similarity_score: float
 
@@ -82,7 +88,6 @@ class SemanticSearchResponse(BaseModel):
 class AnswerSource(BaseModel):
     revision_no: int
     page_number: int
-    file_path: str
     similarity_score: float
 
 
@@ -152,16 +157,23 @@ def read_pdf_pages(pdf_path: Path) -> list[tuple[int, str]]:
         pages = extract_pages(pdf_path)
     except PdfReadError as error:
         raise HTTPException(
-            status_code=422, detail="Upload a readable, unencrypted PDF."
+            status_code=422,
+            detail="Upload a readable, unencrypted PDF."
         ) from error
 
-    if not any(text for _, text in pages):
+    if not pages:
         raise HTTPException(
-            status_code=422, detail="The PDF has no extractable text."
+            status_code=422,
+            detail="The PDF contains no pages."
         )
+
+    if not any(text.strip() for _, text in pages):
+        raise HTTPException(
+            status_code=422,
+            detail="The PDF has no extractable text."
+        )
+
     return pages
-
-
 
 @app.post(
     "/documents/preview",
@@ -228,9 +240,8 @@ def preview_document(file: UploadFile):
     summary="List Documents",
     description=(
         "Retrieve all registered document revisions for a project. "
-        "Returns document codes, titles, revision numbers, statuses, "
-        "and file paths. Revisions are ordered by document code "
-        "and revision number."
+        "Returns document codes, titles, revision numbers, and statuses. "
+        "Revisions are ordered by document code and revision number."
     ),
     response_model=ListDocumentsResponse,
 )
@@ -246,7 +257,7 @@ def list_documents(project_key: str):
     with connect_database() as connection:
         revisions = connection.execute(
             """
-            SELECT d.document_code, d.title, r.revision_no, r.status, r.file_path
+            SELECT d.document_code, d.title, r.revision_no, r.status
             FROM documents AS d
             JOIN document_revisions AS r ON r.document_id = d.document_id
             WHERE d.project_key = %s
@@ -458,7 +469,6 @@ def answer_question(
         {
             "revision_no": page["revision_no"],
             "page_number": page["page_number"],
-            "file_path": page["file_path"],
             "similarity_score": page["similarity_score"]
         }
         for page in results
@@ -492,7 +502,7 @@ def answer_question(
         }
     }
 )
-def index_revision(project_key: str, document_code: str, revision_no: int):
+def index_revision(project_key: str, document_code: str, revision_no: int = APIPath(gt=0)):
     """Read the registered PDF and save its page text to PostgreSQL."""
     
     logger.info(

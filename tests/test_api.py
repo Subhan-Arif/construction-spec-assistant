@@ -111,7 +111,12 @@ def test_answer_endpoint_rejects_empty_question(monkeypatch):
     )
 
     assert response.status_code == 422
-    assert response.json()["detail"] == "Enter a question."
+    errors = response.json()["detail"]
+
+    assert any(
+        error["loc"] == ["body", "question"]
+        for error in errors
+    )
 
 
 def test_answer_endpoint_returns_404_when_no_pages_exist(monkeypatch):
@@ -336,7 +341,13 @@ def test_answer_endpoint_rejects_whitespace_question():
 
     
     assert response.status_code == 422
-    assert response.json()["detail"] == "Enter a question."
+    errors = response.json()["detail"]
+
+    assert any(
+        error["loc"] == ["body", "question"]
+        and "whitespace" in error["msg"].lower()
+        for error in errors
+    )
 
 def test_keyword_search_rejects_long_keyword():
     response = client.get(
