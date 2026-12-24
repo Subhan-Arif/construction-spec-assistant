@@ -7,3 +7,5 @@ fastembed==0.9.1
 numpy>=1.26,<3
 google-genai==3.12.0
 python-dotenv==1.2.4
+streamlit==1.69.0
+requests==2.34.2

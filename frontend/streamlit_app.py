@@ -1,5 +1,6 @@
 import streamlit as st
 import requests
+import os
 
 
 st.set_page_config(
@@ -15,8 +16,10 @@ st.write(
     "and get AI-powered answers grounded in your documents."
 )
 
-
-API_BASE_URL = "http://127.0.0.1:8000"
+API_BASE_URL = os.getenv(
+    "API_BASE_URL",
+    "http://127.0.0.1:8000"
+)
 
 
 def get_documents(project_key):
