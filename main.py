@@ -24,6 +24,10 @@ app = FastAPI(title="Construction Specification Assistant")
 configure_logging()
 logger = get_logger(__name__)
 
+@app.get("/health", tags=["Health"])
+def health_check():
+    return {"status": "healthy"}
+
 class AnswerRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
 
